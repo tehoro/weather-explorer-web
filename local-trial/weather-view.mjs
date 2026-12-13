@@ -197,7 +197,7 @@ export class WeatherView{
 
      }`);
    };
-   material.customProgramCacheKey=()=> 'local-weather-cover-v2-'+Boolean(material.userData.coarseRelief);material.needsUpdate=true;
+   material.customProgramCacheKey=()=> 'local-weather-cover-v2-'+Boolean(material.userData.coarseRelief)+'-'+Boolean(material.userData.nzAerial);material.needsUpdate=true;
   }
  }
  sample(name,x,z){if(!this.current)return NaN;const b=this.bounds,n=this.current.n,px=(x-b.west)/(b.east-b.west)*(n-1),py=(z-b.north)/(b.south-b.north)*(n-1);return bilinear(this.previous.fields[name],n,px,py)*(1-this.blend)+bilinear(this.current.fields[name],n,px,py)*this.blend;}

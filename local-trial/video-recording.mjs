@@ -77,6 +77,6 @@ export function drawVideoBands(ctx,w,h,details){
  line(`${details.lead} h · IFS Open Data${details.run?' · '+details.run:''}`,h-bottom+63*scale,16,'#b8c7d1');
  line('Weather Explorer · weatherexplorer.neilgordon.me',h-bottom+91*scale,17);
  line('Data: © '+new Date().getFullYear()+' ECMWF · CC BY 4.0 · Interpolated and unit-converted',h-bottom+112*scale,13,'#b8c7d1');
- line('Terrain: Copernicus · Land cover: ESA WorldCover · Places: GeoNames',h-12*scale,12,'#b8c7d1');
+ line('Terrain: Copernicus · Land cover: ESA WorldCover · Places: GeoNames'+(document.getElementById('nzCredit')?.hidden===false?' · © LINZ CC BY 4.0 © Imagery Basemap contributors':''),h-12*scale,12,'#b8c7d1');
  ctx.restore();
 }

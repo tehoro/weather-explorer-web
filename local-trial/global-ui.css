@@ -116,3 +116,10 @@ dialog#helpDialog{width:min(650px,calc(100vw - 36px));font-size:14px}#helpDialog
  body:has(#prepareStatus:not([hidden])):not(.clean) #timeline{bottom:89px}
 }
 @media(max-width:700px){body:has(#prepareStatus:not([hidden])):not(.clean) #timeline{bottom:85px}}
+#nzCredit{position:fixed;left:8px;bottom:18px;z-index:4;background:#091923db;color:white;border-radius:4px;padding:3px 6px;font:10px/1.3 system-ui}
+#nzCredit a{color:#c7e8ff}
+@media(max-width:1250px){
+  #nzCredit{bottom:148px}
+  body:has(#prepareStatus:not([hidden])) #nzCredit{bottom:178px}
+  body.clean #nzCredit{bottom:4px}
+}

@@ -229,6 +229,14 @@ mountain silhouettes retain detail. Workers prepare the grids, and browser disk/
 reuse them. The loading percentage describes the current requested patches and may change with
 the view; a short delay suppresses brief loading-label flashes.
 
+In New Zealand the default **Relief + land cover** style blends in [LINZ Basemaps](https://basemaps.linz.govt.nz/)
+aerial photography within 65 km camera distance of the target. A 6 × 6 tile mosaic follows the target
+and zoom through the shared [Local Weather View tile Worker](https://github.com/tehoro/local-weather-view/blob/main/worker/linz.mjs).
+Missing imagery leaves the normal terrain colours visible. The water mask and weather overlays
+remain separate. Aerial photography may include older snow and shadows. Select **Land cover** or
+**Weather3D relief** to turn off the imagery.
+© [LINZ CC BY 4.0](https://www.linz.govt.nz/linz-copyright) © [Imagery Basemap contributors](https://www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution).
+
 Lying snow follows IFS snow evidence and an inferred elevation boundary mapped onto detailed
 terrain. Regional fallback needs supporting model evidence. New Zealand has an illustrative
 Southern Alps reference fallback, with local evidence taking priority and a latitude adjustment

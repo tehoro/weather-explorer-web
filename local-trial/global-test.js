@@ -23,7 +23,9 @@ import {TerrainWorker} from './terrain-worker-client.mjs?v=20261124a';
 import {WeatherView} from './weather-view.mjs?v=20261123g';
 import {setupUI} from './global-ui.mjs?v=20261123h';
 import {PlaceLabels} from './place-labels.mjs?v=20261123c';
+import {NZAerial} from './nz-aerial.mjs';
 setupUI();
+const nzAerial=new NZAerial();
 const sharedView=readView(location.hash);if(sharedView)restoreControls(document,sharedView.settings);
 let terrainScaleValue=Number(document.getElementById("terrainScale").value);
 const terrainScale=()=>terrainScaleValue;
@@ -132,7 +134,7 @@ function makeMesh(p,a,ocean,prepared){
  const geometry=new THREE.BufferGeometry();
  for(const [name,key,size]of [['position','positions',3],['normal','normals',3],['uv','uvs',2]])geometry.setAttribute(name,new THREE.BufferAttribute(prepared[key],size));
  geometry.setIndex(new THREE.BufferAttribute(prepared.indices,1));
- const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({roughness:.92,metalness:.04,side:THREE.FrontSide}));shadeWaterConsistently(mesh.material);mesh.scale.y=terrainScale()/1.5;mesh.userData={p,a,ocean,edges:prepared.edges};applyColour(mesh,prepared);position(mesh,p);return mesh;
+ const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({roughness:.92,metalness:.04,side:THREE.FrontSide}));shadeWaterConsistently(mesh.material);if(!ocean)nzAerial.attach(mesh.material,p);mesh.scale.y=terrainScale()/1.5;mesh.userData={p,a,ocean,edges:prepared.edges};applyColour(mesh,prepared);position(mesh,p);return mesh;
 }
 async function build(p){
  const name=demName(p.south+p.span/2,p.west+p.span/2),ocean=!catalogue.has(name);
@@ -175,6 +177,7 @@ function update(){
   previous:new Map([...tiles.values()].map(t=>t.p).filter(p=>p.background&&p.span===1).map(p=>[`${p.west}/${p.south}`,p.cells])),
   focal:renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360)),scale:terrainScale(),relief:(west,south)=>globalRelief.range(west,south)
  });
+ nzAerial.update(c,distance,$('surfaceStyle').value);
  needed.clear();for(const p of wanted)needed.set(p.key,p);
  terrainKey=[...needed.keys()].sort().join('|');
  prune();
@@ -197,8 +200,8 @@ function scheduleRetry(){setTimeout(()=>{
  scheduleRetry();
 },retryDelay);}
 scheduleRetry();
-$('surfaceStyle').onchange=()=>{globalRelief.setCoverStyle($('surfaceStyle').value);for(const {mesh}of tiles.values())paint(mesh);styleNote();};
-function styleNote(){$('styleNote').textContent=$('surfaceStyle').value==='relief'?'Elevation colours with rocky high ground. Forecast snow and sea ice are shown separately when enabled.':($('surfaceStyle').value==='hybrid'?'Relief with land-cover colours; mapped snow/ice and bare ground are emphasised. ':'')+'WorldCover 2021 base colours. Forecast snow and sea ice are shown separately when enabled.';}$('north').onclick=()=>{const d=camera.position.distanceTo(controls.target);camera.position.copy(controls.target).add(new THREE.Vector3(0,d*.57,d*.82));controls.update();};
+$('surfaceStyle').onchange=()=>{globalRelief.setCoverStyle($('surfaceStyle').value);for(const {mesh}of tiles.values())paint(mesh);styleNote();update();};
+function styleNote(){$('styleNote').textContent=$('surfaceStyle').value==='relief'?'Elevation colours with rocky high ground. Forecast snow and sea ice are shown separately when enabled.':($('surfaceStyle').value==='hybrid'?'Relief with land-cover colours and local LINZ aerial imagery in New Zealand. ':'')+'WorldCover 2021 base colours. Forecast snow and sea ice are shown separately when enabled.';}$('north').onclick=()=>{const d=camera.position.distanceTo(controls.target);camera.position.copy(controls.target).add(new THREE.Vector3(0,d*.57,d*.82));controls.update();};
 $('in').onclick=()=>{camera.position.sub(controls.target).multiplyScalar(.55).add(controls.target);controls.update();};$('out').onclick=()=>{camera.position.sub(controls.target).multiplyScalar(1.8).add(controls.target);controls.update();};
 for(const b of document.querySelectorAll('[data-pan]'))b.onclick=()=>{zoomFocus=null;const [x,z]=b.dataset.pan.split(',').map(Number),d=camera.position.distanceTo(controls.target)*.6,shift=new THREE.Vector3(x*d,0,z*d);camera.position.add(shift);controls.target.add(shift);controls.update();update();};
 const terrainIndex=new TerrainIndex();let indexedRevision=-1;
