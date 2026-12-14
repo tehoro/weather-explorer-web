@@ -33,6 +33,7 @@ jobs:
     outputs:
       changed: ${{ steps.sync.outputs.changed == 'true' || steps.past.outputs.changed == 'true' }}
       feed: ${{ steps.feed.outputs.sha }}
+      manifest: ${{ steps.feed.outputs.manifest }}
     steps:
       - uses: actions/checkout@v4
 
@@ -89,9 +90,11 @@ jobs:
           sed -i "s/^const VERSION = \"dev\";/const VERSION = \"$v\";/" site/app.js
           grep -q "?v=$v" site/index.html && grep -q "?v=$v" site/3d/index.html && grep -q "VERSION = \"$v\"" site/app.js
 
-      - name: Note the feed's checksum
+      - name: Note the feed's checksum and the static files' sizes
         id: feed
-        run: echo "sha=$(sha256sum < site/data/feed.json | cut -c1-64)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha=$(sha256sum < site/data/feed.json | cut -c1-64)" >> "$GITHUB_OUTPUT"
+          echo "manifest=$(python3 tools/check_live_site.py manifest)" >> "$GITHUB_OUTPUT"
 
       - name: Package the site
         if: steps.sync.outputs.changed == 'true' || steps.past.outputs.changed == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -110,21 +113,22 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-      # On 10 Nov 2026 Pages reported two deployments as successful but kept serving the old site.
-      # Compare the live feed with the one just deployed, and deploy again once if
-      # it differs, so a silent failure turns into a failed run instead of a stale site.
+      # On 10 Nov 2026 Pages reported two deployments as successful but kept serving the old site,
+      # and on 13 Dec 2026 it served six complete files as empty. Compare the live feed and the
+      # static files' sizes with what was just deployed, and deploy again once if they differ,
+      # so a silent failure turns into a failed run instead of a broken site.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/check_live_site.py
+          sparse-checkout-cone-mode: false
+
       - name: Check the live site
         id: live
         continue-on-error: true
         env:
-          WANT: ${{ needs.sync.outputs.feed }}
-        run: |
-          for i in $(seq 1 20); do
-            got=$(curl -fsS "https://weatherexplorer.neilgordon.me/data/feed.json?run=${{ github.run_id }}-$i" | sha256sum | cut -c1-64)
-            if [ "$got" = "$WANT" ]; then echo "live site matches"; exit 0; fi
-            sleep 30
-          done
-          echo "::warning::live feed.json still differs after 10 min"; exit 1
+          MANIFEST: ${{ needs.sync.outputs.manifest }}
+          RUN: ${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+        run: python3 tools/check_live_site.py check
 
       - name: Deploy again
         if: steps.live.outcome == 'failure'
@@ -133,14 +137,9 @@ jobs:
       - name: Check the live site again
         if: steps.live.outcome == 'failure'
         env:
-          WANT: ${{ needs.sync.outputs.feed }}
-        run: |
-          for i in $(seq 1 20); do
-            got=$(curl -fsS "https://weatherexplorer.neilgordon.me/data/feed.json?run=${{ github.run_id }}-$i" | sha256sum | cut -c1-64)
-            if [ "$got" = "$WANT" ]; then echo "live site matches"; exit 0; fi
-            sleep 30
-          done
-          echo "::warning::live feed.json still differs after 10 min"; exit 1
+          MANIFEST: ${{ needs.sync.outputs.manifest }}
+          RUN: ${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-again
+        run: python3 tools/check_live_site.py check
 
   # 3D views for tropical cyclones (build3d.py), and the clouds on the globe of highlights
   # (buildglobe.py). The 3D views take minutes per storm to fetch from Open Data,
@@ -153,6 +152,7 @@ jobs:
     outputs:
       changed: ${{ steps.build.outputs.changed }}
       feed: ${{ steps.feed.outputs.sha }}
+      manifest: ${{ steps.feed.outputs.manifest }}
     steps:
       - uses: actions/checkout@v4
 
@@ -206,9 +206,11 @@ jobs:
           sed -i "s/^const VERSION = \"dev\";/const VERSION = \"$v\";/" site/app.js
           grep -q "?v=$v" site/index.html && grep -q "?v=$v" site/3d/index.html && grep -q "VERSION = \"$v\"" site/app.js
 
-      - name: Note the feed's checksum
+      - name: Note the feed's checksum and the static files' sizes
         id: feed
-        run: echo "sha=$(sha256sum < site/data/feed.json | cut -c1-64)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha=$(sha256sum < site/data/feed.json | cut -c1-64)" >> "$GITHUB_OUTPUT"
+          echo "manifest=$(python3 tools/check_live_site.py manifest)" >> "$GITHUB_OUTPUT"
 
       - name: Package the site
         if: steps.build.outputs.changed == 'true'
@@ -230,21 +232,22 @@ jobs:
         with:
           artifact_name: github-pages-3d
 
-      # On 10 Nov 2026 Pages reported two deployments as successful but kept serving the old site.
-      # Compare the live feed with the one just deployed, and deploy again once if
-      # it differs, so a silent failure turns into a failed run instead of a stale site.
+      # On 10 Nov 2026 Pages reported two deployments as successful but kept serving the old site,
+      # and on 13 Dec 2026 it served six complete files as empty. Compare the live feed and the
+      # static files' sizes with what was just deployed, and deploy again once if they differ,
+      # so a silent failure turns into a failed run instead of a broken site.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/check_live_site.py
+          sparse-checkout-cone-mode: false
+
       - name: Check the live site
         id: live
         continue-on-error: true
         env:
-          WANT: ${{ needs.build3d.outputs.feed }}
-        run: |
-          for i in $(seq 1 20); do
-            got=$(curl -fsS "https://weatherexplorer.neilgordon.me/data/feed.json?run=${{ github.run_id }}-$i" | sha256sum | cut -c1-64)
-            if [ "$got" = "$WANT" ]; then echo "live site matches"; exit 0; fi
-            sleep 30
-          done
-          echo "::warning::live feed.json still differs after 10 min"; exit 1
+          MANIFEST: ${{ needs.build3d.outputs.manifest }}
+          RUN: ${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+        run: python3 tools/check_live_site.py check
 
       - name: Deploy again
         if: steps.live.outcome == 'failure'
@@ -255,11 +258,6 @@ jobs:
       - name: Check the live site again
         if: steps.live.outcome == 'failure'
         env:
-          WANT: ${{ needs.build3d.outputs.feed }}
-        run: |
-          for i in $(seq 1 20); do
-            got=$(curl -fsS "https://weatherexplorer.neilgordon.me/data/feed.json?run=${{ github.run_id }}-$i" | sha256sum | cut -c1-64)
-            if [ "$got" = "$WANT" ]; then echo "live site matches"; exit 0; fi
-            sleep 30
-          done
-          echo "::warning::live feed.json still differs after 10 min"; exit 1
+          MANIFEST: ${{ needs.build3d.outputs.manifest }}
+          RUN: ${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-again
+        run: python3 tools/check_live_site.py check
